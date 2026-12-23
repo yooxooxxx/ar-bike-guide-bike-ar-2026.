@@ -43,6 +43,8 @@
             transform: translate(-50%, -50%);
             animation: pulsePlus 2.1s infinite;
             transition: transform 0.2s ease, background-color 0.2s ease;
+            touch-action: none;
+            user-select: none;
         }
         .hotspot-btn.active {
             transform: translate(-50%, -50%) scale(1.18);
@@ -50,6 +52,21 @@
             color: #ffffff;
             border-color: #ffffff;
             animation: none;
+            z-index: 25;
+        }
+        .hotspot-btn.dragging {
+            transform: translate(-50%, -50%) scale(1.25);
+            background: #eab308;
+            color: #090d16;
+            border-color: #ffffff;
+            animation: none;
+            cursor: grabbing;
+            z-index: 30;
+        }
+        .hotspot-btn.editing {
+            animation: none;
+            outline: 2px dashed #fde047;
+            cursor: grab;
         }
     </style>
 </head>
@@ -106,13 +123,23 @@
     <!-- شاشة الاستكشاف والواقع المعزز -->
     <section id="arView" class="hidden w-full h-full flex flex-col bg-[#090d16]">
         <!-- شريط علوي -->
-        <header class="shrink-0 flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-white/10 z-30">
-            <button id="homeBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white cursor-pointer">
-                الرئيسية
-            </button>
-            <button id="backStepBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs font-extrabold text-emerald-300 cursor-pointer">
-                رجوع
-            </button>
+        <header class="shrink-0 flex items-center justify-between gap-2 px-4 py-3 bg-slate-950/90 border-b border-white/10 z-30">
+            <div class="flex items-center gap-2">
+                <button id="homeBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white cursor-pointer">
+                    الرئيسية
+                </button>
+                <button id="backStepBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs font-extrabold text-emerald-300 cursor-pointer">
+                    رجوع
+                </button>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="editCoordsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs font-extrabold text-amber-300 cursor-pointer">
+                    ضبط
+                </button>
+                <button id="resetCoordsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer">
+                    إعادة
+                </button>
+            </div>
         </header>
 
         <!-- منطقة الصورة والنقاط -->
@@ -121,13 +148,13 @@
             <canvas id="snapCanvas" class="hidden"></canvas>
 
             <div id="mediaFrame" class="relative w-full h-full flex items-center justify-center">
-                <img id="bikeImg" alt="الدراجة" class="max-w-full max-h-full w-full h-full object-cover select-none">
+                <img id="bikeImg" alt="الدراجة" class="max-w-full max-h-full w-full h-full object-cover select-none pointer-events-none">
 
-                <!-- نقاط (+) مرتبطة بمشهد الدراجة -->
-                <div id="hotspotsLayer" class="absolute inset-0 z-20">
-                    <button type="button" data-part="1" class="hotspot-btn w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer" style="left: 24%; top: 68%;">+</button>
-                    <button type="button" data-part="2" class="hotspot-btn w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer" style="left: 52%; top: 53%;">+</button>
-                    <button type="button" data-part="3" class="hotspot-btn w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer" style="left: 78%; top: 68%;">+</button>
+                <!-- نقاط (+) مرتبطة بحدود الصورة الفعلية -->
+                <div id="hotspotsLayer" class="absolute inset-0 z-20 pointer-events-none">
+                    <button type="button" data-part="1" class="hotspot-btn pointer-events-auto w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer">+</button>
+                    <button type="button" data-part="2" class="hotspot-btn pointer-events-auto w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer">+</button>
+                    <button type="button" data-part="3" class="hotspot-btn pointer-events-auto w-9 h-9 rounded-full bg-slate-950/75 border-2 border-emerald-400 text-emerald-300 font-black text-lg flex items-center justify-center cursor-pointer">+</button>
                 </div>
 
                 <!-- بطاقة مواصفات تفصيلية عند التعمق -->
@@ -176,24 +203,26 @@
     </section>
 
     <script>
-        const sampleBikeSvg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-                <defs>
-                    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#111827"/>
-                        <stop offset="100%" stop-color="#030712"/>
-                    </linearGradient>
-                </defs>
-                <rect width="1280" height="720" fill="url(#bg)"/>
-                <rect y="560" width="1280" height="160" fill="#0f172a"/>
-                <circle cx="310" cy="495" r="135" fill="none" stroke="#94a3b8" stroke-width="14"/>
-                <circle cx="970" cy="495" r="135" fill="none" stroke="#94a3b8" stroke-width="14"/>
-                <path d="M310 495 L610 495 L815 305 L535 305 Z M610 495 L535 305 M815 305 L970 495 M815 305 L770 225 M535 305 L475 235"
-                      fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-                <rect x="435" y="218" width="110" height="24" rx="12" fill="#e2e8f0"/>
-                <path d="M720 225 L825 225 L855 255" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round"/>
+        const COORDS_KEY = 'bike_ar_plus_coords_v1';
+
+        const defaultBikeSvg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+                <rect width="1080" height="1920" fill="#e5e7eb"/>
+                <rect y="1280" width="1080" height="640" fill="#b8b0a4"/>
+                <circle cx="245" cy="1265" r="165" fill="none" stroke="#111827" stroke-width="24"/>
+                <circle cx="855" cy="1265" r="165" fill="none" stroke="#111827" stroke-width="24"/>
+                <path d="M245 1265 L540 1265 L735 1030 L455 1030 Z M540 1265 L455 1030 M735 1030 L855 1265 M735 1030 L700 940 M455 1030 L395 960"
+                      fill="none" stroke="#16a34a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="345" y="945" width="120" height="34" rx="17" fill="#1e293b"/>
+                <path d="M655 940 L785 940 L835 985" fill="none" stroke="#1e293b" stroke-width="20" stroke-linecap="round"/>
             </svg>
         `);
+
+        const defaultCoords = {
+            1: { x: 0.26, y: 0.67 },
+            2: { x: 0.58, y: 0.54 },
+            3: { x: 0.82, y: 0.66 }
+        };
 
         const parts = {
             1: {
@@ -238,14 +267,69 @@
         const infoTitle = document.getElementById('infoTitle');
         const infoDesc = document.getElementById('infoDesc');
         const actionBtn = document.getElementById('actionBtn');
+        const editCoordsBtn = document.getElementById('editCoordsBtn');
+        const resetCoordsBtn = document.getElementById('resetCoordsBtn');
 
         let stream = null;
         let currentPart = 1;
         let specsOpen = false;
         let objectUrl = null;
+        let editMode = false;
+        let draggingBtn = null;
+        let coords = loadCoords();
 
-        previewThumb.src = sampleBikeSvg;
-        bikeImg.src = sampleBikeSvg;
+        previewThumb.src = defaultBikeSvg;
+        bikeImg.src = defaultBikeSvg;
+
+        function loadCoords() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(COORDS_KEY) || 'null');
+                if (raw && raw[1] && raw[2] && raw[3]) return raw;
+            } catch (_) {}
+            return {
+                1: { ...defaultCoords[1] },
+                2: { ...defaultCoords[2] },
+                3: { ...defaultCoords[3] }
+            };
+        }
+
+        function saveCoords() {
+            try {
+                localStorage.setItem(COORDS_KEY, JSON.stringify(coords));
+            } catch (_) {}
+        }
+
+        function getImageDisplayRect() {
+            const frame = document.getElementById('mediaFrame').getBoundingClientRect();
+            const natW = bikeImg.naturalWidth || frame.width;
+            const natH = bikeImg.naturalHeight || frame.height;
+            if (!frame.width || !frame.height || !natW || !natH) return frame;
+
+            const scale = Math.max(frame.width / natW, frame.height / natH);
+            const drawW = natW * scale;
+            const drawH = natH * scale;
+            return {
+                left: frame.left + (frame.width - drawW) / 2,
+                top: frame.top + (frame.height - drawH) / 2,
+                width: drawW,
+                height: drawH
+            };
+        }
+
+        function positionHotspots() {
+            const frame = document.getElementById('mediaFrame').getBoundingClientRect();
+            const rect = getImageDisplayRect();
+            if (!frame.width || !rect.width || !rect.height) return;
+
+            hotspotBtns.forEach(btn => {
+                const id = Number(btn.dataset.part);
+                const c = coords[id] || defaultCoords[id];
+                const px = rect.left + rect.width * c.x - frame.left;
+                const py = rect.top + rect.height * c.y - frame.top;
+                btn.style.left = `${(px / frame.width) * 100}%`;
+                btn.style.top = `${(py / frame.height) * 100}%`;
+            });
+        }
 
         function stopStream() {
             if (stream) {
@@ -261,6 +345,7 @@
             startView.classList.add('hidden');
             arView.classList.remove('hidden');
             selectPart(currentPart);
+            requestAnimationFrame(positionHotspots);
         }
 
         function selectPart(id) {
@@ -277,6 +362,22 @@
                 btn.classList.toggle('active', Number(btn.dataset.part) === id);
             });
         }
+
+        function setEditMode(active) {
+            editMode = active;
+            editCoordsBtn.textContent = editMode ? 'حفظ' : 'ضبط';
+            editCoordsBtn.className = editMode
+                ? 'px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black cursor-pointer'
+                : 'px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs font-extrabold text-amber-300 cursor-pointer';
+            hotspotBtns.forEach(btn => btn.classList.toggle('editing', editMode));
+            infoDesc.textContent = editMode
+                ? 'اسحب علامات (+) إلى مكانها على الدراجة ثم اضغط حفظ.'
+                : (parts[currentPart] || parts[1]).desc;
+            if (!editMode) saveCoords();
+        }
+
+        bikeImg.addEventListener('load', () => requestAnimationFrame(positionHotspots));
+        window.addEventListener('resize', positionHotspots);
 
         document.getElementById('liveCamBtn').addEventListener('click', async () => {
             camNotice.classList.add('hidden');
@@ -328,13 +429,55 @@
 
         document.getElementById('exploreSampleBtn').addEventListener('click', () => {
             stopStream();
-            bikeImg.src = sampleBikeSvg;
+            bikeImg.src = defaultBikeSvg;
             actionBtn.textContent = 'التفاصيل';
             openArView();
         });
 
+        editCoordsBtn.addEventListener('click', () => setEditMode(!editMode));
+
+        resetCoordsBtn.addEventListener('click', () => {
+            coords = {
+                1: { ...defaultCoords[1] },
+                2: { ...defaultCoords[2] },
+                3: { ...defaultCoords[3] }
+            };
+            saveCoords();
+            positionHotspots();
+            infoDesc.textContent = 'تمت إعادة مواقع النقاط إلى الإعداد الافتراضي على الدراجة.';
+        });
+
         hotspotBtns.forEach(btn => {
-            btn.addEventListener('click', () => selectPart(Number(btn.dataset.part)));
+            btn.addEventListener('pointerdown', (e) => {
+                if (!editMode) return;
+                e.preventDefault();
+                draggingBtn = btn;
+                btn.classList.add('dragging');
+                btn.setPointerCapture(e.pointerId);
+            });
+
+            btn.addEventListener('pointermove', (e) => {
+                if (!editMode || draggingBtn !== btn) return;
+                const rect = getImageDisplayRect();
+                if (!rect.width || !rect.height) return;
+                const id = Number(btn.dataset.part);
+                const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+                coords[id] = { x, y };
+                positionHotspots();
+            });
+
+            btn.addEventListener('pointerup', () => {
+                if (!editMode || draggingBtn !== btn) return;
+                btn.classList.remove('dragging');
+                draggingBtn = null;
+                saveCoords();
+            });
+
+            btn.addEventListener('click', () => {
+                if (editMode) return;
+                selectPart(Number(btn.dataset.part));
+            });
         });
 
         actionBtn.addEventListener('click', () => {
@@ -369,12 +512,15 @@
         });
 
         document.getElementById('homeBtn').addEventListener('click', () => {
+            setEditMode(false);
             specsOpen = false;
             specsOverlay.classList.add('hidden');
             stopStream();
             arView.classList.add('hidden');
             startView.classList.remove('hidden');
         });
+
+        positionHotspots();
     </script>
 </body>
 </html>

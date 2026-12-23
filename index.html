@@ -1,271 +1,356 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>الدراجة الهوائية - تجربة الواقع المعزز</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { cairo: ['Cairo', 'sans-serif'] },
-          colors: {
-            brand: { DEFAULT: '#22c55e', dark: '#16a34a', light: '#dcfce7' }
-          }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>الدراجة الهوائية - تجربة الواقع المعزز</title>
+    <!-- استدعاء خط Cairo من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS للتصميم المتجاوب -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            DEFAULT: '#22c55e',
+                            dark: '#16a34a',
+                            light: '#dcfce7',
+                        }
+                    }
+                }
+            }
         }
-      }
-    };
-  </script>
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: 'Cairo', sans-serif;
-      background-color: #0f172a;
-      color: #f8fafc;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-    }
-    @keyframes pulse-ring {
-      0% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
-      70% { transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); }
-      100% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-    }
-    .hotspot {
-      position: fixed;
-      transform: translate(-50%, -50%);
-      transition: transform 0.15s ease, background-color 0.2s ease;
-      z-index: 20;
-      user-select: none;
-      touch-action: none;
-    }
-    .hotspot-pulse { animation: pulse-ring 2.2s infinite; }
-    .hotspot.active {
-      transform: translate(-50%, -50%) scale(1.2);
-      background-color: #16a34a !important;
-    }
-    .hotspot.editing {
-      animation: none;
-      outline: 3px solid #ffffff;
-      cursor: grab;
-    }
-  </style>
+    </script>
+    <style>
+        /* إعدادات عامة لمنع التمرير العشوائي أثناء اللمس */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Cairo', sans-serif;
+            background-color: #0f172a;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* تأثير النبض للنقاط التفاعلية */
+        @keyframes pulse-ring {
+            0% {
+                transform: translate(-50%, -50%) scale(0.95);
+                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75);
+            }
+            70% {
+                transform: translate(-50%, -50%) scale(1);
+                box-shadow: 0 0 0 14px rgba(34, 197, 94, 0);
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(0.95);
+                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+            }
+        }
+
+        .hotspot {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s, opacity 0.3s ease;
+            z-index: 20;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .hotspot-pulse {
+            animation: pulse-ring 2.2s infinite;
+        }
+
+        .hotspot.active {
+            transform: translate(-50%, -50%) scale(1.22);
+            background-color: #16a34a !important;
+            box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.95), 0 0 22px rgba(34, 197, 94, 0.85) !important;
+            animation: none;
+            z-index: 25;
+        }
+
+        .hotspot.dragging {
+            cursor: grabbing;
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.95), 0 12px 24px rgba(0, 0, 0, 0.4) !important;
+            animation: none;
+            z-index: 30;
+        }
+
+        /* تأثير انتقال ناعم لطبقة الواقع المعزز */
+        .ar-layer {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .ar-layer.hidden-layer {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* خلفية زجاجية شفافة */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+        }
+
+        /* انتقال البطاقات */
+        .info-card {
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .info-card.card-hidden {
+            opacity: 0;
+            transform: translateY(14px) scale(0.96);
+            pointer-events: none;
+        }
+    </style>
 </head>
-<body>
-  <div id="app" class="relative w-full h-full flex flex-col bg-slate-950">
-    <header class="z-30 flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-white/10 backdrop-blur">
-      <div>
-        <h1 class="text-sm font-extrabold text-white">دليل الدراجة AR</h1>
-        <p id="statusText" class="text-[11px] text-emerald-400">النقاط مرتبطة بحدود الصورة تلقائيًا</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="editBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 text-white font-bold text-xs">
-          ضبط النقاط
-        </button>
-        <button id="arBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
-          AR
-        </button>
-      </div>
-    </header>
+<body class="relative w-full h-full bg-slate-950 text-white select-none">
 
-    <main id="stage" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-slate-950 p-2">
-      <img id="bikeImage" alt="صورة الدراجة" class="max-w-full max-h-full w-auto h-auto object-contain rounded-xl select-none pointer-events-none" />
+    <!-- حاوية المشهد الرئيسي (الصورة المختارة من الاستوديو / طبقة AR) -->
+    <div id="stage" class="relative w-full h-full overflow-hidden bg-slate-900">
 
-      <button type="button" data-id="1" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">1</button>
-      <button type="button" data-id="2" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">2</button>
-      <button type="button" data-id="3" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">3</button>
+        <!-- الصورة المختارة من الاستوديو -->
+        <img id="capturedImage" class="absolute inset-0 w-full h-full object-cover hidden" alt="صورة الدراجة">
 
-      <div id="infoCard" class="hidden absolute top-4 right-4 left-4 sm:left-auto sm:w-80 z-30 rounded-2xl bg-slate-900/95 border border-emerald-500/40 p-4 shadow-2xl backdrop-blur">
-        <div class="flex items-center justify-between mb-1">
-          <h2 id="infoTitle" class="text-sm font-extrabold text-emerald-400"></h2>
-          <button id="closeCard" type="button" class="text-xs text-slate-300 px-2 py-0.5 rounded bg-white/10">إغلاق</button>
+        <!-- عنصر إدخال ملف لاختيار صورة من الاستوديو -->
+        <input type="file" id="photoInput" accept="image/*" class="hidden">
+
+        <!-- شاشة البداية -->
+        <div id="startScreen" class="absolute inset-0 z-40 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950">
+            <div class="w-20 h-20 mb-5 rounded-3xl bg-brand/20 border-2 border-brand flex items-center justify-center shadow-lg shadow-brand/20">
+                <!-- أيقونة دراجة بسيطة SVG -->
+                <svg class="w-11 h-11 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="5.5" cy="17.5" r="3.5"/>
+                    <circle cx="18.5" cy="17.5" r="3.5"/>
+                    <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/>
+                </svg>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">الدليل التفاعلي للدراجة</h1>
+            <p class="text-slate-300 text-base sm:text-lg max-w-sm mb-8 leading-relaxed">
+                اختر صورة للدراجة من الاستوديو لاستكشاف الأجزاء الميكانيكية بالواقع المعزز.
+            </p>
+
+            <div class="flex flex-col w-full max-w-xs gap-3">
+                <button id="startPhotoBtn" type="button" class="w-full py-4 px-6 rounded-2xl bg-brand hover:bg-brand-dark active:scale-95 transition text-white font-bold text-lg shadow-lg shadow-brand/30 flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>اختيار صورة من الاستوديو</span>
+                </button>
+            </div>
         </div>
-        <p id="infoDesc" class="text-xs leading-relaxed text-slate-200"></p>
-      </div>
-    </main>
 
-    <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
-    <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+        <!-- زر التحكم الدائري في الطبقة الرقمية "AR" (في الزاوية العلوية) -->
+        <button id="arToggleBtn" type="button" aria-label="إظهار أو إخفاء طبقة الواقع المعزز"
+            class="hidden absolute top-5 left-5 z-30 w-14 h-14 rounded-full bg-white text-slate-900 font-extrabold text-lg border-4 border-brand shadow-xl flex items-center justify-center active:scale-90 transition cursor-pointer">
+            AR
+        </button>
 
-    <footer class="z-30 flex items-center justify-center gap-2 px-3 py-3 bg-slate-900/95 border-t border-white/10 backdrop-blur">
-      <button id="btnCamera" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
-        1. التقاط صورة
-      </button>
-      <button id="btnGallery" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-900 font-extrabold text-xs">
-        2. من الهاتف
-      </button>
-      <button id="btnReset" type="button" class="px-3 py-2.5 rounded-xl bg-white/10 text-white font-bold text-xs">
-        إعادة
-      </button>
-    </footer>
-  </div>
+        <!-- شارة إشعار صغيرة تظهر أعلى الشاشة -->
+        <div id="toastBanner" class="hidden absolute top-5 right-5 z-30 px-4 py-2 rounded-full glass-panel text-white text-sm font-bold shadow-lg flex items-center gap-2 transition-opacity duration-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="toastText">اسحب النقاط لمكانها على الدراجة</span>
+        </div>
 
-  <script>
-    const STORAGE_KEY = 'ar_bike_hotspots_v1';
-    const defaultCoords = {
-      1: { x: 0.25, y: 0.72 },
-      2: { x: 0.53, y: 0.49 },
-      3: { x: 0.77, y: 0.71 }
-    };
+        <!-- طبقة الواقع المعزز (AR Overlay) تحتوي على النقاط الثلاث -->
+        <div id="arOverlay" class="ar-layer hidden absolute inset-0 z-20">
+            <!-- النقطة 1: نظام نقل الحركة الخلفي (أسفل يسار) -->
+            <button type="button" data-id="1"
+                class="hotspot hotspot-pulse w-12 h-12 rounded-full bg-brand text-white font-extrabold text-xl border-[3px] border-white shadow-lg flex items-center justify-center cursor-pointer"
+                style="left: 20%; top: 67%;">
+                1
+            </button>
 
-    const pointsData = {
-      1: { title: 'نقطة 1 — نظام الدفع والجنزير', desc: 'تحقق من شد الجنزير ونظافة التروس الخلفية قبل الانطلاق.' },
-      2: { title: 'نقطة 2 — الهيكل والمقود', desc: 'تأكد من ثبات المقود ومحاذاة الإطار الأمامي.' },
-      3: { title: 'نقطة 3 — المكابح والعجلة', desc: 'افحص استجابة الفرامل وضغط الإطار المناسب.' }
-    };
+            <!-- النقطة 2: المساعد الأمامي (أعلى يمين قرب الشوكة) -->
+            <button type="button" data-id="2"
+                class="hotspot hotspot-pulse w-12 h-12 rounded-full bg-brand text-white font-extrabold text-xl border-[3px] border-white shadow-lg flex items-center justify-center cursor-pointer"
+                style="left: 77%; top: 57%;">
+                2
+            </button>
 
-    const bikeImage = document.getElementById('bikeImage');
-    const cameraInput = document.getElementById('cameraInput');
-    const galleryInput = document.getElementById('galleryInput');
-    const infoCard = document.getElementById('infoCard');
-    const infoTitle = document.getElementById('infoTitle');
-    const infoDesc = document.getElementById('infoDesc');
-    const statusText = document.getElementById('statusText');
-    const editBtn = document.getElementById('editBtn');
-    const hotspots = Array.from(document.querySelectorAll('.hotspot'));
+            <!-- النقطة 3: المكابح القرصية (أسفل يمين عند محور العجلة) -->
+            <button type="button" data-id="3"
+                class="hotspot hotspot-pulse w-12 h-12 rounded-full bg-brand text-white font-extrabold text-xl border-[3px] border-white shadow-lg flex items-center justify-center cursor-pointer"
+                style="left: 82%; top: 68%;">
+                3
+            </button>
+        </div>
 
-    let coords = loadCoords();
-    let objectUrl = null;
-    let arActive = false;
-    let editMode = false;
-    let draggingId = null;
+        <!-- بطاقة عرض المعلومات (تظهر فوق الشريط السفلي بدون حجب النقاط) -->
+        <div id="infoCard" class="info-card card-hidden fixed left-4 right-4 bottom-24 z-30 max-w-md mx-auto glass-card rounded-2xl border-t-4 border-brand p-5 text-slate-900">
+            <div class="flex items-start justify-between gap-3 mb-2">
+                <h2 id="cardTitle" class="text-lg sm:text-xl font-extrabold text-brand-dark leading-snug">
+                    1. نظام نقل الحركة الخلفي
+                </h2>
+                <button id="closeCardBtn" type="button" aria-label="إغلاق البطاقة"
+                    class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer">
+                    ✕
+                </button>
+            </div>
+            <p id="cardDesc" class="text-slate-800 text-base font-semibold leading-relaxed">
+                يتحكم في تغيير السرعات والمقاومة حسب تضاريس الطريق لراحة أفضل.
+            </p>
+        </div>
 
-    const fallbackSvg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
-        <rect width="1200" height="675" fill="#0f172a"/>
-        <circle cx="300" cy="486" r="135" fill="none" stroke="#334155" stroke-width="18"/>
-        <circle cx="924" cy="480" r="135" fill="none" stroke="#334155" stroke-width="18"/>
-        <path d="M300 486 L570 486 L740 315 L490 315 Z M570 486 L490 315 M740 315 L924 480 M740 315 L705 245" fill="none" stroke="#22c55e" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="600" y="110" text-anchor="middle" fill="#94a3b8" font-size="34" font-family="sans-serif">اختر صورة للدراجة بالكاميرا أو من الهاتف</text>
-      </svg>
-    `);
+        <!-- شريط التحكم السفلي -->
+        <div id="bottomBar" class="hidden fixed bottom-4 left-4 right-4 z-30 max-w-lg mx-auto">
+            <div class="glass-panel rounded-2xl p-2 flex items-center justify-between gap-2 shadow-2xl">
+                <!-- زر تغيير الصورة من الاستوديو -->
+                <button id="galleryBtn" type="button" class="flex-1 py-3 px-3 rounded-xl bg-brand hover:bg-brand-dark active:scale-95 transition text-white font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>تغيير الصورة</span>
+                </button>
 
-    function loadCoords() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (saved && saved[1] && saved[2] && saved[3]) return saved;
-      } catch (_) {}
-      return { 1: { ...defaultCoords[1] }, 2: { ...defaultCoords[2] }, 3: { ...defaultCoords[3] } };
-    }
+                <!-- زر ضبط مواقع النقاط باللمس -->
+                <button id="adjustBtn" type="button" class="flex-1 py-3 px-3 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/>
+                    </svg>
+                    <span id="adjustBtnText">ضبط النقاط</span>
+                </button>
+            </div>
+        </div>
 
-    function saveCoords() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coords)); } catch (_) {}
-    }
+    </div>
 
-    function positionHotspots() {
-      const rect = bikeImage.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      hotspots.forEach((spot) => {
-        const id = spot.dataset.id;
-        const c = coords[id] || defaultCoords[id];
-        spot.style.left = `${rect.left + rect.width * c.x}px`;
-        spot.style.top = `${rect.top + rect.height * c.y}px`;
-      });
-    }
+    <script>
+        // بيانات البطاقات التفاعلية الثلاث
+        const partData = {
+            "1": {
+                title: "1. نظام نقل الحركة الخلفي",
+                desc: "يتحكم في تغيير السرعات والمقاومة حسب تضاريس الطريق لراحة أفضل."
+            },
+            "2": {
+                title: "2. المساعد الأمامي",
+                desc: "يمتص الصدمات والاهتزازات على الطرق الوعرة لثبات وتحكم أكبر."
+            },
+            "3": {
+                title: "3. المكابح القرصية",
+                desc: "توفر قوة كبح فورية ودقيقة في مختلف الظروف لسلامة وأمان أعلى."
+            }
+        };
 
-    function applyPhoto(file) {
-      if (!file) return;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      objectUrl = URL.createObjectURL(file);
-      bikeImage.src = objectUrl;
-      statusText.textContent = 'تم تحديث الصورة — استخدم «ضبط النقاط» إذا احتجت';
-    }
+        // مراجع العناصر
+        const startScreen = document.getElementById('startScreen');
+        const startPhotoBtn = document.getElementById('startPhotoBtn');
 
-    bikeImage.addEventListener('load', positionHotspots);
-    window.addEventListener('resize', positionHotspots);
+        const capturedImage = document.getElementById('capturedImage');
+        const photoInput = document.getElementById('photoInput');
 
-    document.getElementById('btnCamera').addEventListener('click', () => cameraInput.click());
-    document.getElementById('btnGallery').addEventListener('click', () => galleryInput.click());
+        const arToggleBtn = document.getElementById('arToggleBtn');
+        const arOverlay = document.getElementById('arOverlay');
+        const bottomBar = document.getElementById('bottomBar');
 
-    cameraInput.addEventListener('change', (e) => {
-      applyPhoto(e.target.files[0]);
-      e.target.value = '';
-    });
+        const infoCard = document.getElementById('infoCard');
+        const cardTitle = document.getElementById('cardTitle');
+        const cardDesc = document.getElementById('cardDesc');
+        const closeCardBtn = document.getElementById('closeCardBtn');
 
-    galleryInput.addEventListener('change', (e) => {
-      applyPhoto(e.target.files[0]);
-      e.target.value = '';
-    });
+        const galleryBtn = document.getElementById('galleryBtn');
+        const adjustBtn = document.getElementById('adjustBtn');
+        const adjustBtnText = document.getElementById('adjustBtnText');
 
-    document.getElementById('btnReset').addEventListener('click', () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      objectUrl = null;
-      coords = { 1: { ...defaultCoords[1] }, 2: { ...defaultCoords[2] }, 3: { ...defaultCoords[3] } };
-      saveCoords();
-      bikeImage.src = fallbackSvg;
-      infoCard.classList.add('hidden');
-      hotspots.forEach((h) => h.classList.remove('active'));
-      statusText.textContent = 'تمت إعادة الصورة ومواقع النقاط';
-      requestAnimationFrame(positionHotspots);
-    });
+        const toastBanner = document.getElementById('toastBanner');
+        const toastText = document.getElementById('toastText');
+        const hotspots = document.querySelectorAll('.hotspot');
 
-    editBtn.addEventListener('click', () => {
-      editMode = !editMode;
-      editBtn.textContent = editMode ? 'حفظ المواقع' : 'ضبط النقاط';
-      editBtn.className = editMode
-        ? 'px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs'
-        : 'px-3 py-1.5 rounded-xl bg-white/10 text-white font-bold text-xs';
-      hotspots.forEach((h) => h.classList.toggle('editing', editMode));
-      statusText.textContent = editMode ? 'اسحب النقاط 1 و2 و3 إلى مكانها ثم اضغط حفظ' : 'تم حفظ مواقع النقاط';
-      if (!editMode) saveCoords();
-    });
+        // حالة التطبيق
+        let currentObjectUrl = null;
+        let isArVisible = true;
+        let isAdjustMode = false;
+        let activeHotspotId = null;
+        let toastTimeout = null;
 
-    hotspots.forEach((spot) => {
-      spot.addEventListener('pointerdown', (e) => {
-        if (!editMode) return;
-        draggingId = spot.dataset.id;
-        spot.setPointerCapture(e.pointerId);
-      });
+        // دالة إظهار إشعار بسيط مؤقت
+        function showToast(message, persist = false) {
+            toastText.textContent = message;
+            toastBanner.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            if (!persist) {
+                toastTimeout = setTimeout(() => {
+                    if (!isAdjustMode) {
+                        toastBanner.classList.add('hidden');
+                    }
+                }, 2600);
+            }
+        }
 
-      spot.addEventListener('pointermove', (e) => {
-        if (!editMode || draggingId !== spot.dataset.id) return;
-        const rect = bikeImage.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-        const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-        coords[draggingId] = { x, y };
-        positionHotspots();
-      });
+        // تفعيل واجهة العرض بعد اختيار صورة من الاستوديو
+        function enterArExperience() {
+            startScreen.classList.add('hidden');
+            arToggleBtn.classList.remove('hidden');
+            bottomBar.classList.remove('hidden');
+            arOverlay.classList.remove('hidden');
+            isArVisible = true;
+            updateArToggleUI();
+        }
 
-      spot.addEventListener('pointerup', () => {
-        if (!editMode) return;
-        draggingId = null;
-        saveCoords();
-      });
+        // استقبال صورة من الاستوديو (input type="file")
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+            currentObjectUrl = URL.createObjectURL(file);
+            capturedImage.src = currentObjectUrl;
+            capturedImage.classList.remove('hidden');
+            enterArExperience();
+            showToast('تم تحميل الصورة! اضغط على النقاط');
+            photoInput.value = '';
+        });
 
-      spot.addEventListener('click', () => {
-        if (editMode) return;
-        const id = spot.dataset.id;
-        const data = pointsData[id];
-        if (!data) return;
-        hotspots.forEach((h) => h.classList.remove('active'));
-        spot.classList.add('active');
-        infoTitle.textContent = data.title;
-        infoDesc.textContent = data.desc;
-        infoCard.classList.remove('hidden');
-      });
-    });
+        // تحديث مظهر زر AR وطبقة الواقع المعزز
+        function updateArToggleUI() {
+            if (isArVisible) {
+                arOverlay.classList.remove('hidden-layer');
+                arToggleBtn.classList.add('bg-white', 'text-slate-900', 'border-brand');
+                arToggleBtn.classList.remove('bg-slate-800/80', 'text-white', 'border-white/40');
+            } else {
+                arOverlay.classList.add('hidden-layer');
+                closeInfoCard();
+                arToggleBtn.classList.remove('bg-white', 'text-slate-900', 'border-brand');
+                arToggleBtn.classList.add('bg-slate-800/80', 'text-white', 'border-white/40');
+            }
+        }
 
-    document.getElementById('closeCard').addEventListener('click', () => {
-      infoCard.classList.add('hidden');
-      hotspots.forEach((h) => h.classList.remove('active'));
-    });
+        // فتح بطاقة المعلومات
+        function openInfoCard(id) {
+            const data = partData[id];
+            if (!data) return;
+            activeHotspotId = id;
+            cardTitle.textContent = data.title;
+            cardDesc.textContent = data.desc;
+            infoCard.classList.remove('card-hidden');
 
-    document.getElementById('arBtn').addEventListener('click', () => {
-      arActive = !arActive;
-      statusText.textContent = arActive ? 'وضع AR نشط — اضغط النقاط 1 و2 و3' : 'النقاط مرتبطة بحدود الصورة تلقائيًا';
-    });
+            hotspots.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.id === id);
+            });
+        }
 
-    bikeImage.src = fallbackSvg;
-    requestAnimationFrame(positionHotspots);
-  </script>
-</body>
-</html>
+        // إغلاق بطاقة المعلومات
+        function closeInfoCard() {
+            activeHotspotId = null;
+            infoCard.classList.add('card-hidden');
+            

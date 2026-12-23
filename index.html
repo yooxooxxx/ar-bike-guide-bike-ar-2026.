@@ -36,50 +36,53 @@
     }
     @keyframes pulse-ring {
       0% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
-      70% { transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 0 14px rgba(34, 197, 94, 0); }
+      70% { transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); }
       100% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
     }
     .hotspot {
-      position: absolute;
+      position: fixed;
       transform: translate(-50%, -50%);
-      transition: transform 0.2s ease, background-color 0.2s ease;
+      transition: transform 0.15s ease, background-color 0.2s ease;
       z-index: 20;
       user-select: none;
       touch-action: none;
     }
     .hotspot-pulse { animation: pulse-ring 2.2s infinite; }
     .hotspot.active {
-      transform: translate(-50%, -50%) scale(1.22);
+      transform: translate(-50%, -50%) scale(1.2);
       background-color: #16a34a !important;
+    }
+    .hotspot.editing {
+      animation: none;
+      outline: 3px solid #ffffff;
+      cursor: grab;
     }
   </style>
 </head>
 <body>
   <div id="app" class="relative w-full h-full flex flex-col bg-slate-950">
-    <!-- شريط علوي مختصر -->
     <header class="z-30 flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-white/10 backdrop-blur">
       <div>
         <h1 class="text-sm font-extrabold text-white">دليل الدراجة AR</h1>
-        <p id="statusText" class="text-[11px] text-emerald-400">وضع العرض التفاعلي جاهز</p>
+        <p id="statusText" class="text-[11px] text-emerald-400">النقاط مرتبطة بحدود الصورة تلقائيًا</p>
       </div>
-      <button id="arBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
-        AR
-      </button>
+      <div class="flex items-center gap-2">
+        <button id="editBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 text-white font-bold text-xs">
+          ضبط النقاط
+        </button>
+        <button id="arBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
+          AR
+        </button>
+      </div>
     </header>
 
-    <!-- مساحة المشهد -->
-    <main id="stage" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-slate-900">
-      <img id="bikeImage" alt="صورة الدراجة" class="w-full h-full object-contain select-none pointer-events-none" />
+    <main id="stage" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-slate-950 p-2">
+      <img id="bikeImage" alt="صورة الدراجة" class="max-w-full max-h-full w-auto h-auto object-contain rounded-xl select-none pointer-events-none" />
 
-      <!-- النقاط التفاعلية 1، 2، 3 -->
-      <button type="button" data-id="1" style="left: 28%; top: 58%;"
-        class="hotspot hotspot-pulse w-9 h-9 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">1</button>
-      <button type="button" data-id="2" style="left: 52%; top: 44%;"
-        class="hotspot hotspot-pulse w-9 h-9 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">2</button>
-      <button type="button" data-id="3" style="left: 74%; top: 60%;"
-        class="hotspot hotspot-pulse w-9 h-9 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">3</button>
+      <button type="button" data-id="1" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">1</button>
+      <button type="button" data-id="2" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">2</button>
+      <button type="button" data-id="3" class="hotspot hotspot-pulse w-8 h-8 rounded-full bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shadow-lg">3</button>
 
-      <!-- بطاقة المعلومات -->
       <div id="infoCard" class="hidden absolute top-4 right-4 left-4 sm:left-auto sm:w-80 z-30 rounded-2xl bg-slate-900/95 border border-emerald-500/40 p-4 shadow-2xl backdrop-blur">
         <div class="flex items-center justify-between mb-1">
           <h2 id="infoTitle" class="text-sm font-extrabold text-emerald-400"></h2>
@@ -89,11 +92,9 @@
       </div>
     </main>
 
-    <!-- حقلا الإدخال: 1. التقاط صورة ، 2. اختيار من الهاتف -->
     <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
     <input id="galleryInput" type="file" accept="image/*" class="hidden" />
 
-    <!-- شريط التحكم السفلي -->
     <footer class="z-30 flex items-center justify-center gap-2 px-3 py-3 bg-slate-900/95 border-t border-white/10 backdrop-blur">
       <button id="btnCamera" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
         1. التقاط صورة
@@ -108,6 +109,13 @@
   </div>
 
   <script>
+    const STORAGE_KEY = 'ar_bike_hotspots_v1';
+    const defaultCoords = {
+      1: { x: 0.25, y: 0.72 },
+      2: { x: 0.53, y: 0.49 },
+      3: { x: 0.77, y: 0.71 }
+    };
+
     const pointsData = {
       1: { title: 'نقطة 1 — نظام الدفع والجنزير', desc: 'تحقق من شد الجنزير ونظافة التروس الخلفية قبل الانطلاق.' },
       2: { title: 'نقطة 2 — الهيكل والمقود', desc: 'تأكد من ثبات المقود ومحاذاة الإطار الأمامي.' },
@@ -121,30 +129,58 @@
     const infoTitle = document.getElementById('infoTitle');
     const infoDesc = document.getElementById('infoDesc');
     const statusText = document.getElementById('statusText');
+    const editBtn = document.getElementById('editBtn');
     const hotspots = Array.from(document.querySelectorAll('.hotspot'));
 
+    let coords = loadCoords();
     let objectUrl = null;
     let arActive = false;
+    let editMode = false;
+    let draggingId = null;
 
     const fallbackSvg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
         <rect width="1200" height="675" fill="#0f172a"/>
-        <circle cx="336" cy="420" r="135" fill="none" stroke="#334155" stroke-width="18"/>
-        <circle cx="888" cy="420" r="135" fill="none" stroke="#334155" stroke-width="18"/>
-        <path d="M336 420 L570 420 L740 250 L490 250 Z M570 420 L490 250 M740 250 L888 420 M740 250 L705 185" fill="none" stroke="#22c55e" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="300" cy="486" r="135" fill="none" stroke="#334155" stroke-width="18"/>
+        <circle cx="924" cy="480" r="135" fill="none" stroke="#334155" stroke-width="18"/>
+        <path d="M300 486 L570 486 L740 315 L490 315 Z M570 486 L490 315 M740 315 L924 480 M740 315 L705 245" fill="none" stroke="#22c55e" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
         <text x="600" y="110" text-anchor="middle" fill="#94a3b8" font-size="34" font-family="sans-serif">اختر صورة للدراجة بالكاميرا أو من الهاتف</text>
       </svg>
     `);
 
-    bikeImage.src = fallbackSvg;
+    function loadCoords() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && saved[1] && saved[2] && saved[3]) return saved;
+      } catch (_) {}
+      return { 1: { ...defaultCoords[1] }, 2: { ...defaultCoords[2] }, 3: { ...defaultCoords[3] } };
+    }
+
+    function saveCoords() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coords)); } catch (_) {}
+    }
+
+    function positionHotspots() {
+      const rect = bikeImage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      hotspots.forEach((spot) => {
+        const id = spot.dataset.id;
+        const c = coords[id] || defaultCoords[id];
+        spot.style.left = `${rect.left + rect.width * c.x}px`;
+        spot.style.top = `${rect.top + rect.height * c.y}px`;
+      });
+    }
 
     function applyPhoto(file) {
       if (!file) return;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = URL.createObjectURL(file);
       bikeImage.src = objectUrl;
-      statusText.textContent = 'تم تحديث صورة الدراجة محليًا';
+      statusText.textContent = 'تم تحديث الصورة — استخدم «ضبط النقاط» إذا احتجت';
     }
+
+    bikeImage.addEventListener('load', positionHotspots);
+    window.addEventListener('resize', positionHotspots);
 
     document.getElementById('btnCamera').addEventListener('click', () => cameraInput.click());
     document.getElementById('btnGallery').addEventListener('click', () => galleryInput.click());
@@ -162,14 +198,51 @@
     document.getElementById('btnReset').addEventListener('click', () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = null;
+      coords = { 1: { ...defaultCoords[1] }, 2: { ...defaultCoords[2] }, 3: { ...defaultCoords[3] } };
+      saveCoords();
       bikeImage.src = fallbackSvg;
       infoCard.classList.add('hidden');
       hotspots.forEach((h) => h.classList.remove('active'));
-      statusText.textContent = 'تمت إعادة الضبط';
+      statusText.textContent = 'تمت إعادة الصورة ومواقع النقاط';
+      requestAnimationFrame(positionHotspots);
+    });
+
+    editBtn.addEventListener('click', () => {
+      editMode = !editMode;
+      editBtn.textContent = editMode ? 'حفظ المواقع' : 'ضبط النقاط';
+      editBtn.className = editMode
+        ? 'px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs'
+        : 'px-3 py-1.5 rounded-xl bg-white/10 text-white font-bold text-xs';
+      hotspots.forEach((h) => h.classList.toggle('editing', editMode));
+      statusText.textContent = editMode ? 'اسحب النقاط 1 و2 و3 إلى مكانها ثم اضغط حفظ' : 'تم حفظ مواقع النقاط';
+      if (!editMode) saveCoords();
     });
 
     hotspots.forEach((spot) => {
+      spot.addEventListener('pointerdown', (e) => {
+        if (!editMode) return;
+        draggingId = spot.dataset.id;
+        spot.setPointerCapture(e.pointerId);
+      });
+
+      spot.addEventListener('pointermove', (e) => {
+        if (!editMode || draggingId !== spot.dataset.id) return;
+        const rect = bikeImage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+        coords[draggingId] = { x, y };
+        positionHotspots();
+      });
+
+      spot.addEventListener('pointerup', () => {
+        if (!editMode) return;
+        draggingId = null;
+        saveCoords();
+      });
+
       spot.addEventListener('click', () => {
+        if (editMode) return;
         const id = spot.dataset.id;
         const data = pointsData[id];
         if (!data) return;
@@ -188,8 +261,11 @@
 
     document.getElementById('arBtn').addEventListener('click', () => {
       arActive = !arActive;
-      statusText.textContent = arActive ? 'وضع AR نشط — اضغط النقاط 1 و2 و3' : 'وضع العرض التفاعلي جاهز';
+      statusText.textContent = arActive ? 'وضع AR نشط — اضغط النقاط 1 و2 و3' : 'النقاط مرتبطة بحدود الصورة تلقائيًا';
     });
+
+    bikeImage.src = fallbackSvg;
+    requestAnimationFrame(positionHotspots);
   </script>
 </body>
 </html>
